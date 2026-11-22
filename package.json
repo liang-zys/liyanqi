@@ -1,0 +1,17 @@
+{
+  "name": "liyanqi-personal-site",
+  "version": "10.0.0",
+  "private": true,
+  "type": "module",
+  "description": "属于她的小网站：纯静态、可离线访问的个人礼物网站",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "node scripts/build.mjs",
+    "preview": "vite preview --host 0.0.0.0",
+    "test": "node tests/smoke.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.56.1",
+    "vite": "^7.1.7"
+  }
+}

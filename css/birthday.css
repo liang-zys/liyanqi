@@ -1,0 +1,452 @@
+* {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: manipulation;
+    }
+
+    body {
+      color: #40364f;
+      background: linear-gradient(180deg, #f5f1ff 0%, #ffffff 100%);
+      font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button,
+    input {
+      font: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    .page {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding:
+        max(24px, env(safe-area-inset-top))
+        max(20px, env(safe-area-inset-right))
+        max(24px, env(safe-area-inset-bottom))
+        max(20px, env(safe-area-inset-left));
+    }
+
+    .birthday-card {
+      width: 100%;
+      max-width: 340px;
+      padding: 38px 24px 32px;
+      text-align: center;
+      background: #ffffff;
+      border-radius: 20px;
+      box-shadow:
+        0 18px 50px rgba(95, 72, 130, 0.12),
+        0 4px 14px rgba(95, 72, 130, 0.06);
+      opacity: 1;
+      visibility: visible;
+      transition:
+        opacity 0.8s ease,
+        visibility 0s linear 0s;
+    }
+
+    .cake-icon {
+      width: 52px;
+      height: 52px;
+      margin: 0 auto 18px;
+    }
+
+    .cake-icon svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .birthday-card h1 {
+      margin: 0;
+      color: #443653;
+      font-size: 30px;
+      font-weight: 700;
+      line-height: 1.4;
+      letter-spacing: 1px;
+    }
+
+    .subtitle {
+      margin: 12px 0 30px;
+      color: #85788f;
+      font-size: 15px;
+      line-height: 1.7;
+    }
+
+    .surprise-button {
+      min-width: 168px;
+      min-height: 48px;
+      padding: 0 30px;
+      border: 0;
+      border-radius: 999px;
+      color: #ffffff;
+      background: linear-gradient(90deg, #ff7aa2 0%, #ff4d7e 100%);
+      box-shadow: 0 8px 20px rgba(255, 77, 126, 0.25);
+      font-size: 16px;
+      font-weight: 600;
+      line-height: 48px;
+      white-space: nowrap;
+      user-select: none;
+      touch-action: manipulation;
+      transform: scale(1);
+      transition:
+        transform 0.16s ease,
+        box-shadow 0.16s ease;
+    }
+
+    .surprise-button:hover {
+      box-shadow: 0 10px 24px rgba(255, 77, 126, 0.32);
+    }
+
+    .surprise-button:active {
+      transform: scale(0.93);
+      box-shadow: 0 4px 12px rgba(255, 77, 126, 0.22);
+    }
+
+    .surprise-button:focus-visible {
+      outline: 3px solid rgba(255, 77, 126, 0.32);
+      outline-offset: 4px;
+    }
+
+    .surprise-button:disabled {
+      cursor: default;
+    }
+
+    .canvas-scene {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: linear-gradient(180deg, #f5f1ff 0%, #ffffff 100%);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      touch-action: none;
+      transition:
+        opacity 0.8s ease,
+        visibility 0s linear 0.8s;
+    }
+
+    /* 爆发背景：白 → 浅粉 → 粉 → 玫粉，四段叠层交叉淡入，由进度驱动 */
+    .pink-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      opacity: 0;
+      pointer-events: none;
+      will-change: opacity;
+    }
+
+    .pink-layer-1 {
+      background: linear-gradient(180deg, #ffffff 0%, #ffe4f0 100%);
+    }
+
+    .pink-layer-2 {
+      background: linear-gradient(180deg, #ffe4f0 0%, #ffc4e1 100%);
+    }
+
+    .pink-layer-3 {
+      background: linear-gradient(180deg, #ffc4e1 0%, #ff9ecb 100%);
+    }
+
+    .dark-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      background: linear-gradient(180deg, #3a0d18 0%, #160410 100%);
+      opacity: 0;
+      pointer-events: none;
+      will-change: opacity;
+    }
+
+    #sceneCanvas {
+      position: relative;
+      z-index: 2;
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    body.scene-active .birthday-card {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition:
+        opacity 0.8s ease,
+        visibility 0s linear 0.8s;
+    }
+
+    body.scene-active .canvas-scene {
+      opacity: 1;
+      visibility: visible;
+      transition:
+        opacity 0.8s ease,
+        visibility 0s linear 0s;
+    }
+
+    .canvas-scene.word-cloud-active {
+      pointer-events: auto;
+    }
+
+    /* 右下角玻璃拟态控制按钮 */
+    .scene-controls {
+      position: absolute;
+      right: max(14px, env(safe-area-inset-right));
+      bottom: max(18px, env(safe-area-inset-bottom));
+      z-index: 5;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    body.scene-active .scene-controls {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    .glass-button {
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      border: 1px solid rgba(255, 255, 255, 0.86);
+      border-radius: 50%;
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.2);
+      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(12px);
+      box-shadow: 0 5px 16px rgba(20, 3, 12, 0.14);
+      transform: scale(1);
+      transition:
+        transform 0.15s ease,
+        background 0.15s ease;
+      touch-action: manipulation;
+    }
+
+    .glass-button:hover {
+      background: rgba(255, 255, 255, 0.3);
+    }
+
+    .glass-button:active {
+      transform: scale(0.86);
+    }
+
+    .glass-button:focus-visible {
+      outline: 2px solid #ffffff;
+      outline-offset: 3px;
+    }
+
+    .glass-button svg {
+      width: 20px;
+      height: 20px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: "round";
+      pointer-events: none;
+    }
+
+    .glass-button svg[hidden] {
+      display: none;
+    }
+
+    .toast {
+      position: absolute;
+      left: 50%;
+      bottom: max(28px, env(safe-area-inset-bottom));
+      z-index: 8;
+      max-width: calc(100vw - 120px);
+      padding: 10px 16px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 999px;
+      color: #fff2f7;
+      background: rgba(22, 4, 16, 0.84);
+      font-size: 14px;
+      line-height: 1.5;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, 8px);
+      transition:
+        opacity 0.2s ease,
+        transform 0.2s ease;
+    }
+
+    .toast.visible {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    /* 顶部拖动提示 */
+    .drag-hint {
+      position: absolute;
+      top: max(14px, env(safe-area-inset-top));
+      left: 50%;
+      z-index: 4;
+      padding: 6px 14px;
+      border: 1px solid rgba(255, 190, 215, 0.16);
+      border-radius: 999px;
+      color: rgba(255, 224, 239, 0.95);
+      background: rgba(28, 5, 15, 0.58);
+      font-size: 12.5px;
+      box-shadow: 0 4px 14px rgba(12, 2, 7, 0.28);
+      letter-spacing: 0.08em;
+      white-space: nowrap;
+      opacity: 0;
+      transform: translate(-50%, -6px);
+      transition:
+        opacity 0.6s ease,
+        transform 0.6s ease;
+      pointer-events: none;
+    }
+
+    .canvas-scene.word-cloud-active .drag-hint {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    .drag-hint.hidden {
+      opacity: 0;
+      transform: translate(-50%, -6px);
+    }
+
+    /* 留言弹窗 */
+    .message-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: rgba(15, 2, 10, 0.62);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition:
+        opacity 0.2s ease,
+        visibility 0s linear 0.2s;
+    }
+
+    .message-modal.open {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      transition:
+        opacity 0.2s ease,
+        visibility 0s linear 0s;
+    }
+
+    .message-dialog {
+      width: min(320px, calc(100vw - 40px));
+      padding: 24px;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      border-radius: 18px;
+      color: #fff0f6;
+      background: #35101e;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.28);
+    }
+
+    .message-dialog h2 {
+      margin: 0 0 16px;
+      font-size: 20px;
+      line-height: 1.5;
+    }
+
+    .message-dialog input {
+      width: 100%;
+      height: 46px;
+      padding: 0 14px;
+      border: 1px solid rgba(255, 255, 255, 0.32);
+      border-radius: 10px;
+      outline: none;
+      color: #fff0f6;
+      background: rgba(255, 255, 255, 0.1);
+      font-size: 16px;
+    }
+
+    .message-dialog input:focus {
+      border-color: #ff9ec4;
+      box-shadow: 0 0 0 3px rgba(255, 158, 196, 0.16);
+    }
+
+    .message-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .message-actions button {
+      min-width: 72px;
+      min-height: 44px;
+      padding: 0 16px;
+      border-radius: 999px;
+      font-size: 15px;
+    }
+
+    .message-cancel {
+      border: 1px solid rgba(255, 255, 255, 0.32);
+      color: #ffe5ee;
+      background: transparent;
+    }
+
+    .message-submit {
+      border: 0;
+      color: #40101f;
+      background: #ffb3c8;
+      font-weight: 600;
+    }
+
+
+/* 键盘可访问性与减少动态效果 */
+button:focus-visible,
+input:focus-visible,
+a:focus-visible {
+  outline: 3px solid rgba(233, 79, 156, 0.58);
+  outline-offset: 3px;
+}
+
+button:disabled {
+  cursor: wait;
+  opacity: 0.66;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .bg-hearts {
+    display: none;
+  }
+}
