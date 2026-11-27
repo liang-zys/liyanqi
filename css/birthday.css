@@ -453,3 +453,78 @@ button:disabled {
     display: none;
   }
 }
+
+    /* ========== 生日时间锁：解锁前只显示倒计时 ========== */
+    .time-lock {
+      display: none;
+    }
+
+    .birthday-locked {
+      overflow: hidden;
+    }
+
+    .birthday-locked .page {
+      display: none;
+    }
+
+    .birthday-locked .time-lock {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding:
+        max(24px, env(safe-area-inset-top))
+        max(20px, env(safe-area-inset-right))
+        max(24px, env(safe-area-inset-bottom))
+        max(20px, env(safe-area-inset-left));
+      background: linear-gradient(180deg, #f5f1ff 0%, #ffffff 100%);
+    }
+
+    .time-lock-card {
+      width: 100%;
+      max-width: 320px;
+      padding: 40px 26px 34px;
+      text-align: center;
+      background: #ffffff;
+      border-radius: 20px;
+      box-shadow:
+        0 18px 50px rgba(95, 72, 130, 0.12),
+        0 4px 14px rgba(95, 72, 130, 0.06);
+    }
+
+    .time-lock-emoji {
+      display: block;
+      font-size: 40px;
+      line-height: 1;
+      margin-bottom: 16px;
+    }
+
+    .time-lock-card h2 {
+      margin: 0;
+      color: #443653;
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: 1px;
+    }
+
+    .time-lock-text {
+      margin: 14px 0 22px;
+      color: #85788f;
+      font-size: 15px;
+      line-height: 1.8;
+    }
+
+    .time-lock-text strong {
+      color: #ff4d7e;
+      font-weight: 600;
+    }
+
+    .time-lock-countdown {
+      margin: 0;
+      color: #5f4882;
+      font-size: 26px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 1px;
+    }

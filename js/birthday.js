@@ -23,6 +23,9 @@ function drawHeart(ctx, x, y, size, color, rotation) {
     (() => {
       "use strict";
 
+      /* 时间锁生效时不初始化任何动画与音频，锁屏由 birthday.html 内联逻辑负责。 */
+      if (document.documentElement.classList.contains("birthday-locked")) return;
+
       const CLOUD_TEXTS = window.HER_SITE_DATA.birthdayCloudTexts;
       const button = document.getElementById("surpriseButton");
       const card = document.getElementById("birthdayCard");

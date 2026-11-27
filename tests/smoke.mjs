@@ -184,8 +184,30 @@ try {
   assert.equal(await page.locator("#pokeHint").textContent(), "戳到我了！");
   passed("今日惊喜、换一换、返回和戳戳交互");
 
+  /* 生日时间锁：解锁前第一格锁定，直接打开生日页只显示锁屏倒计时 */
   await page.click("#birthdayModule");
   assert.equal(await page.locator("#birthdayGrid .bd-cell").count(), 6);
+  assert((await page.locator("#birthdayGrid .bd-cell").first().textContent()).includes("解锁"));
+  await page.locator("#birthdayGrid .bd-cell").first().click();
+  assert((await page.locator("#toast").textContent()).includes("12 月 10 日"));
+  passed("生日年册第一格解锁前锁定并提示");
+
+  const lockPage = await context.newPage();
+  await lockPage.goto(base + "birthday.html", { waitUntil: "domcontentloaded" });
+  await lockPage.locator("html.birthday-locked").waitFor();
+  await lockPage.locator(".time-lock").waitFor();
+  assert(!(await lockPage.locator("#surpriseButton").isVisible()));
+  assert((await lockPage.locator("#timeLockCountdown").textContent()).includes(":"));
+  await lockPage.close();
+  passed("生日页解锁前仅显示锁屏与倒计时");
+
+  /* 自动化测试解锁覆盖（sessionStorage 仅测试用），继续验证完整生日流程 */
+  await page.click("#screen-birthdays [data-back]");
+  await page.waitForSelector("#screen-home.is-active");
+  await page.evaluate(() => sessionStorage.setItem("her_birthday_unlock_override", "1"));
+  await page.reload({ waitUntil: "networkidle" });
+
+  await page.click("#birthdayModule");
   await page.locator("#birthdayGrid .bd-cell").first().click();
   await page.waitForSelector("#birthdayFrame[data-loaded='1']");
   const birthdayFrame = page.frameLocator("#birthdayFrame");

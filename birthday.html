@@ -7,6 +7,22 @@
   <link rel="icon" href="data:,">
   <title>生日快乐哦～</title>
   <link rel="stylesheet" href="./css/birthday.css">
+  <script>
+    /* 第一份生日惊喜的解锁时间：2026-12-10 00:00（本地时间）。
+       到时之前只显示锁屏倒计时；sessionStorage 覆盖仅供自动化测试使用。 */
+    window.HER_BIRTHDAY_UNLOCK_AT = new Date(2026, 11, 10, 0, 0, 0).getTime();
+    (function () {
+      var forced = false;
+      try {
+        forced = sessionStorage.getItem("her_birthday_unlock_override") === "1";
+      } catch (error) {
+        forced = false;
+      }
+      if (!forced && Date.now() < window.HER_BIRTHDAY_UNLOCK_AT) {
+        document.documentElement.classList.add("birthday-locked");
+      }
+    })();
+  </script>
 </head>
 
 <body>
@@ -38,6 +54,17 @@
       </button>
     </section>
   </main>
+
+  <div class="time-lock" id="timeLock" role="status">
+    <div class="time-lock-card">
+      <span class="time-lock-emoji" aria-hidden="true">🔒</span>
+      <h2>惊喜还在路上～</h2>
+      <p class="time-lock-text">
+        第一份生日惊喜要到 <strong>2026 年 12 月 10 日</strong> 才解锁哦
+      </p>
+      <p class="time-lock-countdown" id="timeLockCountdown">--</p>
+    </div>
+  </div>
 
   <div class="canvas-scene" id="canvasScene" aria-hidden="true">
     <div class="pink-layer pink-layer-1" id="pinkLayer1" aria-hidden="true"></div>
@@ -118,6 +145,31 @@
   <audio id="bgm" loop preload="none" playsinline webkit-playsinline>
     <source src="music/love-song.m4a" type="audio/mp4">
   </audio>
+
+  <script>
+    (function () {
+      if (!document.documentElement.classList.contains("birthday-locked")) return;
+      var countdownEl = document.getElementById("timeLockCountdown");
+      function pad(value) {
+        return value < 10 ? "0" + value : String(value);
+      }
+      function tick() {
+        var remain = window.HER_BIRTHDAY_UNLOCK_AT - Date.now();
+        if (remain <= 0) {
+          window.location.reload();
+          return;
+        }
+        var days = Math.floor(remain / 86400000);
+        var hours = Math.floor((remain % 86400000) / 3600000);
+        var minutes = Math.floor((remain % 3600000) / 60000);
+        var seconds = Math.floor((remain % 60000) / 1000);
+        countdownEl.textContent =
+          (days > 0 ? days + " 天 " : "") + pad(hours) + ":" + pad(minutes) + ":" + pad(seconds);
+      }
+      tick();
+      window.setInterval(tick, 1000);
+    })();
+  </script>
 
   <script src="./js/data.js" defer></script>
   <script src="./js/birthday.js" defer></script>

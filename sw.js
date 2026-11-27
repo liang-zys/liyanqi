@@ -1,5 +1,5 @@
 /* 核心页面离线可用；音乐保持按需加载，不进入预缓存。 */
-const CACHE_NAME = "her-site-v11-20261124";
+const CACHE_NAME = "her-site-v11-20261127";
 const CORE_ASSETS = [
   "./",
   "./index.html",

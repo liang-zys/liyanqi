@@ -6,6 +6,7 @@ window.HER_SITE_DATA = Object.freeze({
   config: {
         startDate: { year: 2026, month: 11, day: 16 },   // 在一起的起点
         birthday: { month: 12, day: 10 },                // 生日
+        birthdayUnlock: { year: 2026, month: 12, day: 10 }, // 第一份生日惊喜解锁日（当天 0 点起可打开）
         period: { start: 3, end: 10 },                   // 每月关怀区间
         name: "我的女孩",
         storage: {

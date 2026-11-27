@@ -702,6 +702,20 @@
       var BIRTHDAY_PAGES = 1;
       var BIRTHDAY_CELLS = 6;
 
+      /* 第一份生日惊喜要到解锁日当天 0 点才能打开；
+         sessionStorage 覆盖仅供自动化测试使用。 */
+      function isBirthdayLocked() {
+        var unlock = CONFIG.birthdayUnlock;
+        if (!unlock) return false;
+        var unlockAt = new Date(unlock.year, unlock.month - 1, unlock.day).getTime();
+        if (Date.now() >= unlockAt) return false;
+        try {
+          return sessionStorage.getItem("her_birthday_unlock_override") !== "1";
+        } catch (error) {
+          return true;
+        }
+      }
+
       function renderBirthdayGrid() {
         if (!el.birthdayGrid) return;
 
@@ -726,7 +740,8 @@
 
         for (var i = 0; i < BIRTHDAY_CELLS; i++) {
           var year = firstYear + i;
-          var unlocked = i < BIRTHDAY_PAGES;
+          var waitingUnlock = i < BIRTHDAY_PAGES && isBirthdayLocked();
+          var unlocked = i < BIRTHDAY_PAGES && !waitingUnlock;
           var cell = document.createElement("button");
 
           cell.type = "button";
@@ -739,7 +754,9 @@
 
           var label = document.createElement("span");
           label.className = "bd-cell-label";
-          label.innerHTML = "陪你过的<br>第 " + (i + 1) + " 个生日~";
+          label.innerHTML = waitingUnlock
+            ? "12月10日<br>解锁哦～"
+            : "陪你过的<br>第 " + (i + 1) + " 个生日~";
 
           var yearLabel = document.createElement("span");
           yearLabel.className = "bd-cell-year";
@@ -752,8 +769,10 @@
           cell.addEventListener("click", function (event) {
             var index = Number(event.currentTarget.getAttribute("data-index"));
 
-            if (index < BIRTHDAY_PAGES) {
+            if (index < BIRTHDAY_PAGES && !isBirthdayLocked()) {
               showScreen("birthday");
+            } else if (index < BIRTHDAY_PAGES) {
+              showToast("12 月 10 日才解锁哦～");
             } else {
               showToast("这一格还没到哦～");
             }
