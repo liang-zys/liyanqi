@@ -13,10 +13,33 @@ window.HER_SITE_DATA = Object.freeze({
           popupDate: "her_site_popup_date_v1",
           musicMuted: "her_site_music_muted_v1",
           blessingHistory: "her_site_blessing_history_v1",
-          memoriesUnlocked: "her_site_memories_unlocked_v1"
+          memoriesUnlocked: "her_site_memories_unlocked_v1",
+          memoriesDB: "her_site_memories_v1",
+          memoriesFallback: "her_site_memories_fallback_v1",
+          iosInstallDismissedAt: "her_site_ios_install_dismissed_v1"
         }
       },
   memoryPasswordHash: "0ac2350a25b92637b846582d3ee29c1c0700a12fe0fab0bc170dc93bbb118c67",
+  initialMemories: [
+    {
+      id: "seed-2025-11-25",
+      date: "2025-11-25",
+      title: "那一天，她让我表白",
+      text: "我们都在外面……宝宝让我跟她表白……"
+    },
+    {
+      id: "seed-2025-11-23",
+      date: "2025-11-23",
+      title: "第一次牵手",
+      text: "我们第一次牵手……在饮水间，她指着我的手，我找了半天，才知道她要的是我的手。"
+    },
+    {
+      id: "seed-2025-11-21",
+      date: "2025-11-21",
+      title: "她的第一对耳钉",
+      text: "宝宝去打了耳钉，1.2mm，很好看！"
+    }
+  ],
   defaultBlessings: {
         daily: [
           "今天也要开开心心的呀，烦恼都交给我。",

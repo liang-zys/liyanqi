@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
@@ -17,6 +18,7 @@ const runtimeSource = [
   await readFile(path.join(root, "birthday.html"), "utf8"),
   await readFile(path.join(root, "js/data.js"), "utf8"),
   await readFile(path.join(root, "js/app.js"), "utf8"),
+  await readFile(path.join(root, "js/memories.js"), "utf8"),
   await readFile(path.join(root, "js/birthday.js"), "utf8"),
 ].join("\n");
 assert(!staticIndex.includes("user-scalable=no"), "Mobile zoom must stay enabled");
@@ -55,7 +57,9 @@ const passed = (name) => { results.checks.push(name); console.log(`✓ ${name}`)
 
 try {
   await waitForServer();
-  browser = await chromium.launch({ headless: true });
+  const systemChromium = process.env.CHROMIUM_PATH
+    || (existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : undefined);
+  browser = await chromium.launch({ headless: true, executablePath: systemChromium });
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 1,
@@ -116,10 +120,56 @@ try {
     await page.fill("#passInput", process.env.MEMORY_PASSWORD);
     await page.click("#passSubmit");
     await page.waitForSelector("#screen-memories.is-active");
-    assert.equal(await page.locator("#memoryGrid .bd-cell").count(), 6);
+    await page.waitForSelector("#memoryGrid .memory-entry");
+    assert.equal(await page.locator("#memoryGrid .memory-entry").count(), 3);
+    assert.equal(await page.locator("#memory-month-2025-11 .memory-entry").count(), 3);
+    assert.equal(await page.locator("#memory-month-2025-11 .side-left").count(), 2);
+    assert.equal(await page.locator("#memory-month-2025-11 .side-right").count(), 1);
+    assert((await page.locator("#memoryGrid").textContent()).includes("第一次牵手"));
+
+    await page.click("#memoryAdd");
+    await page.fill("#memoryDate", "2026-11-24");
+    await page.fill("#memoryTitle", "自动化测试回忆");
+    await page.fill("#memoryText", "新增、刷新、导出和导入都要正常。 ");
+    await page.setInputFiles("#memoryImage", {
+      name: "memory-test.png",
+      mimeType: "image/png",
+      buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFElEQVR4nGP8z8DwnwEJMDGgAXwCAA9AAf9pG1sAAAAASUVORK5CYII=", "base64"),
+    });
+    await page.waitForFunction(() => document.querySelector("#memoryImageStatus").textContent.includes("已压缩"));
+    await page.screenshot({ path: path.join(artifacts, "mobile-memory-editor.png") });
+    await page.click("#memorySave");
+    await page.waitForSelector("#memoryEditor:not(.is-open)");
+    assert.equal(await page.locator("#memoryGrid .memory-entry").count(), 4);
+    assert.equal(await page.locator("#memoryGrid .memory-photo").count(), 1);
+    assert.equal(await page.locator("#memoryMonths button").count(), 2);
+    await page.locator("#memory-month-2025-11 .memory-month-title").click();
+
+    await page.reload({ waitUntil: "networkidle" });
+    await page.waitForSelector("#screen-memories.is-active");
+    await page.waitForSelector("#memoryGrid .memory-entry");
+    assert.equal(await page.locator("#memoryGrid .memory-entry").count(), 4);
+    assert((await page.locator("#memoryGrid").textContent()).includes("自动化测试回忆"));
+
+    const downloadPromise = page.waitForEvent("download");
+    await page.click("#memoryExport");
+    const download = await downloadPromise;
+    const backup = JSON.parse(await readFile(await download.path(), "utf8"));
+    assert.equal(backup.memories.length, 1);
+    assert.equal(backup.memories[0].title, "自动化测试回忆");
+    assert(backup.memories[0].image.data.startsWith("data:image/"));
+    await page.setInputFiles("#memoryImportInput", {
+      name: "memory-backup.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(backup)),
+    });
+    await page.waitForFunction(() => document.querySelector("#toast").textContent.includes("已导入"));
+    assert.equal(await page.locator("#memoryGrid .memory-entry").count(), 4);
+    await page.screenshot({ path: path.join(artifacts, "mobile-memories.png"), fullPage: true });
+
     await page.click("#memoryLock");
     await page.waitForSelector("#screen-home.is-active");
-    passed("回忆错误密码拒绝、哈希解锁与重新锁定");
+    passed("回忆密码、月份时间轴、带图新增、刷新持久化、导出导入与重新锁定");
   } else {
     await page.keyboard.press("Escape");
     await page.waitForSelector("#screen-home.is-active");
@@ -187,7 +237,12 @@ try {
     return !audio || (audio.paused && audio.currentTime === 0);
   });
   assert(birthdayStopped, "Birthday music must stop on exit");
-  passed("生日独立加载、动画、AAC 播放和退出静音");
+  const birthdayAnimationStopped = await page.evaluate(() => {
+    const frame = document.querySelector("#birthdayFrame");
+    return frame.contentWindow.herBirthday?.getState().running === false;
+  });
+  assert(birthdayAnimationStopped, "Birthday animation loop must stop on exit");
+  passed("生日独立加载、动画、AAC 播放、退出静音与动画循环停止");
 
   await page.click("#musicBtn");
   await page.click("#musicTrack");
@@ -226,6 +281,27 @@ try {
     if (width === 1440) await page.screenshot({ path: path.join(artifacts, "desktop-home.png") });
   }
   passed("375 / 768 / 1024 / 1440 无横向溢出");
+
+  const iosContext = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    locale: "zh-CN",
+    userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+  });
+  const iosPage = await iosContext.newPage();
+  iosPage.on("pageerror", (error) => results.pageErrors.push(error.message));
+  await iosPage.goto(base, { waitUntil: "networkidle" });
+  await iosPage.waitForSelector("#iosInstallTip:not([hidden])");
+  assert.equal(await iosPage.locator("link[rel='apple-touch-icon']").getAttribute("href"), "./icons/icon-180.png");
+  const iconResponse = await iosPage.request.get(new URL("icons/icon-180.png", base).href);
+  assert(iconResponse.ok(), "180px Apple touch icon must exist");
+  await iosPage.click("#iosInstallClose");
+  assert(await iosPage.locator("#iosInstallTip").evaluate((node) => node.hidden));
+  await iosPage.reload({ waitUntil: "networkidle" });
+  assert(await iosPage.locator("#iosInstallTip").evaluate((node) => node.hidden));
+  await iosContext.close();
+  passed("iPhone Safari 安装引导、180 图标与七天关闭记忆");
 
   assert.deepEqual(results.consoleErrors, [], "Console errors detected");
   assert.deepEqual(results.pageErrors, [], "Runtime errors detected");

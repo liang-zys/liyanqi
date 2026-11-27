@@ -7,8 +7,8 @@
   <meta name="theme-color" content="#e7eef2">
   <meta name="description" content="只属于 lyq 一个人的小网站，有一些话想慢慢说给你听。">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="小网站">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="宝宝生日站">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 
   <!-- 微信分享卡片：og:image 为绝对地址，换图后建议换文件名绕开微信缓存 -->
   <meta property="og:type" content="website">
@@ -26,7 +26,7 @@
   <link rel="canonical" href="https://liang-zys.github.io/liyanqi/">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
-  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/icon-180.png">
 
   <title>属于她的小网站</title>
   <link rel="stylesheet" href="./css/style.css">
@@ -136,15 +136,24 @@
       <p class="grid-note">每一格都是一年，点开就是那一年的惊喜。</p>
     </section>
 
-    <!-- ========== 回忆 ========== -->
+    <!-- ========== 回忆：月份时间轴 ========== -->
     <section class="screen memories" id="screen-memories" data-screen="memories">
       <header class="sub-head">
         <button class="icon-btn" type="button" data-back aria-label="返回">‹</button>
-        <div class="sub-title">这些我都会帮你记住哦~<span>一年一格，等我们一起填满</span></div>
+        <div class="sub-title">这些我都会帮你记住哦~<span>一个月一段，等我们一起填满</span></div>
         <button class="memory-lock" id="memoryLock" type="button" aria-label="锁定回忆">🔒</button>
       </header>
-      <div class="memory-grid" id="memoryGrid"></div>
-      <p class="grid-note">目前还没有解锁，等我们一起经历。</p>
+      <div class="memory-tools" aria-label="回忆管理">
+        <button class="memory-tool-primary" id="memoryAdd" type="button">＋ 新增回忆</button>
+        <button class="memory-tool" id="memoryExport" type="button">导出备份</button>
+        <button class="memory-tool" id="memoryImport" type="button">导入备份</button>
+        <input id="memoryImportInput" type="file" accept="application/json,.json" hidden>
+      </div>
+      <div class="memory-scroll" id="memoryScroll">
+        <nav class="memory-months" id="memoryMonths" aria-label="按月份跳转"></nav>
+        <div class="memory-timeline" id="memoryGrid" aria-live="polite"></div>
+        <p class="memory-local-note">新增内容只保存在当前浏览器，换设备前请导出备份。</p>
+      </div>
     </section>
 
     <!-- ========== 生理期关怀页 ========== -->
@@ -214,6 +223,35 @@
       </div>
     </div>
 
+    <!-- ========== 新增回忆 ========== -->
+    <div class="memory-editor" id="memoryEditor" aria-hidden="true">
+      <form class="memory-editor-card" id="memoryForm" role="dialog" aria-modal="true" aria-labelledby="memoryEditorTitle">
+        <div class="memory-editor-head">
+          <h3 id="memoryEditorTitle">记下这一天</h3>
+          <button class="memory-editor-close" id="memoryEditorClose" type="button" aria-label="关闭新增回忆">×</button>
+        </div>
+        <label class="memory-field">
+          <span>日期</span>
+          <input id="memoryDate" type="date" required>
+        </label>
+        <label class="memory-field">
+          <span>标题</span>
+          <input id="memoryTitle" type="text" maxlength="60" placeholder="这一天叫什么？" autocomplete="off" required>
+        </label>
+        <label class="memory-field">
+          <span>正文</span>
+          <textarea id="memoryText" maxlength="2000" rows="5" placeholder="把那天的故事慢慢写下来…" required></textarea>
+        </label>
+        <label class="memory-field">
+          <span>图片（可选，自动压缩至 1MB 内）</span>
+          <input id="memoryImage" type="file" accept="image/*">
+        </label>
+        <p class="memory-image-status" id="memoryImageStatus" role="status">还没有选择图片</p>
+        <p class="memory-form-error" id="memoryFormError" role="alert" hidden></p>
+        <button class="btn btn-primary memory-save" id="memorySave" type="submit">保存这段回忆</button>
+      </form>
+    </div>
+
     <!-- ========== 选歌面板 ========== -->
     <div class="music-sheet" id="musicSheet" aria-hidden="true">
       <div class="music-panel" role="dialog" aria-modal="true" aria-label="选择音乐">
@@ -240,11 +278,17 @@
       <span id="musicIcon" aria-hidden="true">♪</span>
     </button>
 
+    <aside class="ios-install-tip" id="iosInstallTip" aria-label="添加到主屏幕提示" hidden>
+      <p><strong>把宝宝生日站放到主屏幕</strong><span>在 Safari 点「分享」→「添加到主屏幕」</span></p>
+      <button id="iosInstallClose" type="button" aria-label="关闭主屏幕提示">知道了</button>
+    </aside>
+
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
   </div>
 
   <script src="./js/data.js" defer></script>
   <script src="./js/app.js" defer></script>
+  <script src="./js/memories.js" defer></script>
 
 </body>
 </html>

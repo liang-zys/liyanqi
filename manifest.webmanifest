@@ -1,6 +1,6 @@
 {
   "name": "属于她的小网站",
-  "short_name": "小网站",
+  "short_name": "宝宝生日站",
   "description": "只属于 lyq 一个人的小网站，有一些话想慢慢说给你听。",
   "lang": "zh-CN",
   "start_url": "./",
@@ -9,6 +9,12 @@
   "background_color": "#e7eef2",
   "theme_color": "#e7eef2",
   "icons": [
+    {
+      "src": "./icons/icon-180.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
     {
       "src": "./icons/icon-192.png",
       "sizes": "192x192",

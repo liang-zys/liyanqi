@@ -55,6 +55,8 @@
         birthdayFrame: document.getElementById("birthdayFrame"),
         musicBtn: document.getElementById("musicBtn"),
         musicIcon: document.getElementById("musicIcon"),
+        iosInstallTip: document.getElementById("iosInstallTip"),
+        iosInstallClose: document.getElementById("iosInstallClose"),
         toast: document.getElementById("toast")
       };
 
@@ -169,20 +171,36 @@
       }
 
       document.addEventListener("visibilitychange", function () {
-        if (!document.hidden) {
+        document.body.classList.toggle("is-page-hidden", document.hidden);
+        if (document.hidden) {
+          window.cancelAnimationFrame(dayNumberAnimation);
+          window.cancelAnimationFrame(audioFade);
+        } else {
           renderDays(false);
           syncViewport();
         }
+      });
+
+      window.addEventListener("pagehide", function () {
+        window.cancelAnimationFrame(dayNumberAnimation);
+        window.cancelAnimationFrame(audioFade);
       });
 
       /* ============================================================
        * 背景漂浮的心
        * ============================================================ */
       function buildBackgroundHearts() {
+        var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (reduced) return;
+
+        var lowPower = (navigator.deviceMemory && navigator.deviceMemory <= 4)
+          || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4)
+          || window.innerWidth <= 360;
+        var count = lowPower ? 8 : 16;
         var hearts = ["♡", "❤", "✦", "✧", "♡"];
         var fragment = document.createDocumentFragment();
 
-        for (var i = 0; i < 16; i++) {
+        for (var i = 0; i < count; i++) {
           var span = document.createElement("span");
           span.className = "bg-heart";
           span.textContent = hearts[i % hearts.length];
@@ -195,6 +213,15 @@
         }
 
         el.bgHearts.appendChild(fragment);
+
+        if ("IntersectionObserver" in window) {
+          var heartObserver = new IntersectionObserver(function (entries) {
+            el.bgHearts.classList.toggle("is-in-view", entries[0].isIntersecting);
+          }, { threshold: 0.01 });
+          heartObserver.observe(el.bgHearts);
+        } else {
+          el.bgHearts.classList.add("is-in-view");
+        }
       }
 
       /* ============================================================
@@ -215,6 +242,9 @@
         var stopped = false;
 
         try {
+          if (frame.contentWindow && frame.contentWindow.herBirthday) {
+            frame.contentWindow.herBirthday.setActive(false);
+          }
           var doc = frame.contentDocument
             || (frame.contentWindow && frame.contentWindow.document);
           var bgm = doc && doc.getElementById("bgm");
@@ -241,6 +271,11 @@
         if (!frame || frame.getAttribute("data-loaded") === "1") return;
 
         /* 独立生日页只在首次进入时加载，主页不再携带整份动画源码。 */
+        frame.addEventListener("load", function () {
+          if (currentScreen === "birthday" && frame.contentWindow.herBirthday) {
+            frame.contentWindow.herBirthday.setActive(true);
+          }
+        });
         frame.setAttribute("src", frame.getAttribute("data-src"));
         frame.setAttribute("data-loaded", "1");
       }
@@ -282,6 +317,9 @@
         if (name === "birthday") {
           if (siteAudio && !siteAudio.paused) siteAudio.pause();
           openBirthdayFrame();
+          if (el.birthdayFrame.contentWindow && el.birthdayFrame.contentWindow.herBirthday) {
+            el.birthdayFrame.contentWindow.herBirthday.setActive(true);
+          }
         }
 
         if (updateHash !== false) {
@@ -725,42 +763,9 @@
         }
       }
 
-      /* 回忆：一年一格，暂时全部锁定 */
-      var MEMORY_YEARS = 6;
-
+      /* 回忆时间轴由 memories.js 独立管理；密码解锁状态沿用本页小锁。 */
       function renderMemoryGrid() {
-        if (!el.memoryGrid) return;
-
-        var startYear = CONFIG.startDate.year;
-        el.memoryGrid.innerHTML = "";
-
-        for (var i = 0; i < MEMORY_YEARS; i++) {
-          var cell = document.createElement("button");
-          cell.type = "button";
-          cell.className = "bd-cell memory-cell is-locked";
-
-          var emoji = document.createElement("span");
-          emoji.className = "bd-cell-emoji";
-          emoji.textContent = "🔒";
-
-          var label = document.createElement("span");
-          label.className = "bd-cell-label";
-          label.textContent = "第 " + (i + 1) + " 年";
-
-          var year = document.createElement("span");
-          year.className = "bd-cell-year";
-          year.textContent = String(startYear + i);
-
-          cell.appendChild(emoji);
-          cell.appendChild(label);
-          cell.appendChild(year);
-
-          cell.addEventListener("click", function () {
-            showToast("这段回忆还没解锁哦~");
-          });
-
-          el.memoryGrid.appendChild(cell);
-        }
+        if (window.herMemories) window.herMemories.render();
       }
 
       /* ============================================================
@@ -1167,6 +1172,25 @@
         if (el.modal.classList.contains("is-open")) closeModal();
       });
 
+      function initIosInstallTip() {
+        if (!el.iosInstallTip) return;
+        var ua = navigator.userAgent || "";
+        var isIOS = /iPad|iPhone|iPod/.test(ua)
+          || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+        var isSafari = /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|MicroMessenger/.test(ua);
+        var standalone = window.navigator.standalone === true
+          || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+        var dismissedAt = Number(safeGet(CONFIG.storage.iosInstallDismissedAt)) || 0;
+        var recentlyDismissed = Date.now() - dismissedAt < 7 * 86400000;
+        if (!isIOS || !isSafari || standalone || recentlyDismissed) return;
+
+        el.iosInstallTip.hidden = false;
+        el.iosInstallClose.addEventListener("click", function () {
+          safeSet(CONFIG.storage.iosInstallDismissedAt, String(Date.now()));
+          el.iosInstallTip.hidden = true;
+        });
+      }
+
       function registerOfflineSupport() {
         if (!("serviceWorker" in navigator) || !/^https?:$/.test(window.location.protocol)) return;
         window.addEventListener("load", function () {
@@ -1180,7 +1204,9 @@
        * 启动
        * ============================================================ */
       function init() {
+        document.body.classList.toggle("is-page-hidden", document.hidden);
         buildBackgroundHearts();
+        initIosInstallTip();
         initMessages();
         renderChat();
         renderDays(true);

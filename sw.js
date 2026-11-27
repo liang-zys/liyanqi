@@ -1,5 +1,5 @@
 /* 核心页面离线可用；音乐保持按需加载，不进入预缓存。 */
-const CACHE_NAME = "her-site-v10-20261122";
+const CACHE_NAME = "her-site-v11-20261124";
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -8,10 +8,12 @@ const CORE_ASSETS = [
   "./css/birthday.css",
   "./js/data.js",
   "./js/app.js",
+  "./js/memories.js",
   "./js/birthday.js",
   "./manifest.webmanifest",
   "./祝福语.txt",
-  "./cover-v3.jpg",
+  "./cover-v3.webp",
+  "./icons/icon-180.png",
   "./icons/icon-192.png",
   "./icons/icon-512.png"
 ];

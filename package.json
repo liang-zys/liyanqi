@@ -1,6 +1,6 @@
 {
   "name": "liyanqi-personal-site",
-  "version": "10.0.0",
+  "version": "11.0.0",
   "private": true,
   "type": "module",
   "description": "属于她的小网站：纯静态、可离线访问的个人礼物网站",

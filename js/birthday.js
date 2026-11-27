@@ -47,7 +47,15 @@ function drawHeart(ctx, x, y, size, color, rotation) {
       const dragHint = document.getElementById("dragHint");
 
       const TAU = Math.PI * 2;
-      const FRAME_INTERVAL = 1000 / 60;
+      const REDUCED_MOTION = window.matchMedia
+        && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const LOW_POWER_DEVICE = Boolean(
+        REDUCED_MOTION
+        || (navigator.deviceMemory && navigator.deviceMemory <= 4)
+        || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4)
+        || Math.min(window.innerWidth, window.innerHeight) <= 360
+      );
+      const FRAME_INTERVAL = 1000 / (LOW_POWER_DEVICE ? 30 : 60);
       const AMBIENT_COUNT = 56;
       const HEART_PARTICLE_COUNT = 600;
       const HEART_PATH_STEPS = 360;
@@ -115,7 +123,9 @@ function drawHeart(ctx, x, y, size, color, rotation) {
       let hasStarted = false;
       let poolInitialized = false;
       let isPaused = false;
-      let degraded = false;
+      let degraded = LOW_POWER_DEVICE;
+      let pageActive = true;
+      let sceneVisible = true;
       let viewWidth = window.innerWidth;
       let viewHeight = window.innerHeight;
       let viewPixelRatio = 1;
@@ -162,6 +172,8 @@ function drawHeart(ctx, x, y, size, color, rotation) {
       let cloudInertiaPitch = 0;
       let cloudAutoWeight = 1;
       let cloudDragging = false;
+      let hoverItem = null;
+      let hoverMix = 0;
       let lastTouchX = 0;
       let lastTouchY = 0;
       let lastTouchTime = 0;
@@ -424,8 +436,9 @@ function drawHeart(ctx, x, y, size, color, rotation) {
           width: 0,
           height: 0,
           sprite: null,
-          /* 每句固定的微倾斜，让整片词云有立体感 */
+          /* 每句固定的平面倾斜 + X 轴微纵深偏转，让整片词云有前后层次 */
           tilt: ((Math.random() * 2 - 1) * 6) * Math.PI / 180,
+          depthTiltX: ((Math.random() * 2 - 1) * 15) * Math.PI / 180,
           /* 流光扫过的初始相位，避免所有句子同频闪 */
           shinePhase: Math.random()
         };
@@ -1815,7 +1828,9 @@ function drawHeart(ctx, x, y, size, color, rotation) {
           const item = cloudDrawOrder[i];
           if (!item.active || item === focusItem) continue;
 
-          const drawScale = item.projectedScale * cloudZoom;
+          const isHovered = item === hoverItem && !focusItem && !degraded;
+          const drawScale = item.projectedScale * cloudZoom
+            * (isHovered ? 1 + 0.1 * hoverMix : 1);
           if (drawScale <= 0.02) continue;
 
           const drawWidth = item.width * drawScale;
@@ -1832,13 +1847,21 @@ function drawHeart(ctx, x, y, size, color, rotation) {
 
           const depthT = clamp((item.projectedScale - 0.64) / 0.38, 0, 1);
           const depthAlpha = 0.45 + 0.55 * depthT;
-          const alpha = item.layerAlpha * depthAlpha * fadeIn
+          let alpha = item.layerAlpha * depthAlpha * fadeIn
             * (1 - 0.32 * focusMix);
+          if (hoverMix > 0 && !focusItem) {
+            alpha *= isHovered ? 1 + 0.2 * hoverMix : 1 - 0.42 * hoverMix;
+          }
+          alpha = Math.min(1, alpha);
 
           context.globalAlpha = alpha;
           context.save();
           context.translate(item.screenX, item.screenY);
           if (item.tilt !== 0) context.rotate(item.tilt);
+          /* Canvas 2D 以纵向透视压缩模拟绕 X 轴的轻微偏转；降级时关闭。 */
+          if (!degraded && item.depthTiltX) {
+            context.transform(1, 0, 0, Math.cos(item.depthTiltX), 0, 0);
+          }
           context.drawImage(
             item.sprite,
             -drawWidth / 2,
@@ -2089,6 +2112,10 @@ function drawHeart(ctx, x, y, size, color, rotation) {
       }
 
       function updateFocus(delta) {
+        const hoverTarget = hoverItem && !focusItem && !degraded ? 1 : 0;
+        hoverMix += (hoverTarget - hoverMix) * Math.min(1, delta * 10);
+        if (Math.abs(hoverTarget - hoverMix) < 0.002) hoverMix = hoverTarget;
+
         if (titleFloatMix !== titleFloatTarget) {
           titleFloatMix += (titleFloatTarget - titleFloatMix)
             * Math.min(1, delta * 4.5);
@@ -2143,6 +2170,31 @@ function drawHeart(ctx, x, y, size, color, rotation) {
         context.globalAlpha = 1;
       }
 
+      function findCloudItemAt(x, y) {
+        for (let i = CLOUD_ITEM_CAPACITY - 1; i >= 0; i--) {
+          const item = cloudDrawOrder[i];
+          if (!item.active || item === focusItem) continue;
+
+          const hoverScale = item === hoverItem ? 1 + 0.1 * hoverMix : 1;
+          const scale = item.projectedScale * cloudZoom * hoverScale;
+          const halfWidth = item.width * scale / 2;
+          const halfHeight = item.height * scale / 2;
+          const cosTilt = Math.abs(Math.cos(item.tilt));
+          const sinTilt = Math.abs(Math.sin(item.tilt));
+          const boxX = halfWidth * cosTilt + halfHeight * sinTilt;
+          const boxY = (halfWidth * sinTilt + halfHeight * cosTilt)
+            * Math.cos(item.depthTiltX || 0);
+
+          if (
+            Math.abs(x - item.screenX) <= boxX + 5
+            && Math.abs(y - item.screenY) <= boxY + 5
+          ) {
+            return item;
+          }
+        }
+        return null;
+      }
+
       function handleCloudTap(x, y) {
         if (phase !== "wordCloud" || focusTurning) return;
 
@@ -2167,25 +2219,10 @@ function drawHeart(ctx, x, y, size, color, rotation) {
           }
         }
 
-        for (let i = CLOUD_ITEM_CAPACITY - 1; i >= 0; i--) {
-          const item = cloudDrawOrder[i];
-          if (!item.active || item === focusItem) continue;
-
-          const scale = item.projectedScale * cloudZoom;
-          const halfWidth = item.width * scale / 2;
-          const halfHeight = item.height * scale / 2;
-          const cosTilt = Math.abs(Math.cos(item.tilt));
-          const sinTilt = Math.abs(Math.sin(item.tilt));
-          const boxX = halfWidth * cosTilt + halfHeight * sinTilt;
-          const boxY = halfWidth * sinTilt + halfHeight * cosTilt;
-
-          if (
-            Math.abs(x - item.screenX) <= boxX + 4
-            && Math.abs(y - item.screenY) <= boxY + 4
-          ) {
-            beginFocus(item);
-            return;
-          }
+        const tappedItem = findCloudItemAt(x, y);
+        if (tappedItem) {
+          hoverItem = null;
+          beginFocus(tappedItem);
         }
       }
 
@@ -2280,6 +2317,22 @@ function drawHeart(ctx, x, y, size, color, rotation) {
       scene.addEventListener("touchend", handleTouchEnd, { passive: false });
       scene.addEventListener("touchcancel", handleTouchEnd, { passive: false });
 
+      /* 桌面悬停：目标句轻轻浮出，其余句子降低透明度；点按仍进入原有聚焦。 */
+      scene.addEventListener("pointermove", (event) => {
+        if (event.pointerType !== "mouse" || phase !== "wordCloud" || degraded) return;
+        if (event.target.closest(".scene-controls") || focusItem || focusTurning) {
+          hoverItem = null;
+          scene.style.cursor = "default";
+          return;
+        }
+        hoverItem = findCloudItemAt(event.clientX, event.clientY);
+        scene.style.cursor = hoverItem ? "pointer" : "default";
+      }, { passive: true });
+      scene.addEventListener("pointerleave", () => {
+        hoverItem = null;
+        scene.style.cursor = "default";
+      }, { passive: true });
+
       /* 桌面端用鼠标点句子 */
       scene.addEventListener("click", (event) => {
         if (phase !== "wordCloud") return;
@@ -2339,6 +2392,8 @@ function drawHeart(ctx, x, y, size, color, rotation) {
         if (
           hasStarted
           && !isPaused
+          && pageActive
+          && sceneVisible
           && !document.hidden
           && animationFrameId === 0
         ) {
@@ -2388,6 +2443,7 @@ function drawHeart(ctx, x, y, size, color, rotation) {
         item.layerAlpha = 1;
         item.fontSize = viewWidth < 600 ? 15 : 17;
         item.tilt = ((Math.random() * 2 - 1) * 4) * Math.PI / 180;
+        item.depthTiltX = ((Math.random() * 2 - 1) * 15) * Math.PI / 180;
 
         /* 新句子仅此处渲染一次，之后统一 drawImage；对象本身循环复用 */
         renderCloudItemSprite(item);
@@ -2489,6 +2545,8 @@ function drawHeart(ctx, x, y, size, color, rotation) {
         cloudInertiaPitch = 0;
         cloudAutoWeight = 1;
         cloudDragging = false;
+        hoverItem = null;
+        hoverMix = 0;
         cloudZoom = 1;
         focusItem = null;
         focusTargetItem = null;
@@ -2532,13 +2590,44 @@ function drawHeart(ctx, x, y, size, color, rotation) {
 
       document.getElementById("replayButton").addEventListener("click", replayAnimation);
 
-      document.addEventListener("visibilitychange", () => {
-        if (document.hidden) {
+      function syncAnimationActivity() {
+        if (document.hidden || !pageActive || !sceneVisible) {
           stopAnimationLoop();
+          window.cancelAnimationFrame(bgmFadeId);
         } else {
           ensureAnimationLoop();
         }
+      }
+
+      document.addEventListener("visibilitychange", syncAnimationActivity);
+      window.addEventListener("pagehide", () => {
+        stopAnimationLoop();
+        window.cancelAnimationFrame(bgmFadeId);
       });
+      window.addEventListener("pageshow", syncAnimationActivity);
+
+      if ("IntersectionObserver" in window) {
+        const sceneObserver = new IntersectionObserver((entries) => {
+          sceneVisible = entries[0].isIntersecting;
+          syncAnimationActivity();
+        }, { threshold: 0.01 });
+        sceneObserver.observe(scene);
+      }
+
+      /* 主站切换页面时直接通知 iframe，隐藏后不再保留 60fps 循环。 */
+      window.herBirthday = {
+        setActive(active) {
+          pageActive = Boolean(active);
+          syncAnimationActivity();
+        },
+        getState() {
+          return {
+            active: pageActive && sceneVisible && !document.hidden,
+            running: animationFrameId !== 0,
+            degraded: degraded
+          };
+        }
+      };
 
       function applyPerformanceDegrade() {
         if (degraded) return;
@@ -2549,6 +2638,11 @@ function drawHeart(ctx, x, y, size, color, rotation) {
           heartParticles[i].active = false;
         }
         heartParticleCursor = Math.min(heartParticleCursor, heartLimit);
+        hoverItem = null;
+        hoverMix = 0;
+        for (let i = 0; i < CLOUD_ITEM_CAPACITY; i++) {
+          if (cloudItems[i]) cloudItems[i].depthTiltX = 0;
+        }
         context.shadowBlur = 0;
         showToast("已自动切换流畅模式");
       }
@@ -2709,6 +2803,7 @@ function drawHeart(ctx, x, y, size, color, rotation) {
         hasStarted = true;
         button.disabled = true;
         resizeCanvas();
+        initializePoolsAndCaches();
         attemptBgmPlay();
 
         document.body.classList.add("scene-active");
@@ -2728,5 +2823,5 @@ function drawHeart(ctx, x, y, size, color, rotation) {
       updateMusicButton();
       updatePauseButton();
       resizeCanvas();
-      initializePoolsAndCaches();
+      /* 粒子与词云贴图等到用户真正点击后再创建，打开生日卡片不做重型初始化。 */
     })();
