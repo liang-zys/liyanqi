@@ -1083,6 +1083,11 @@
       var musicHint = document.getElementById("musicHint");
       var audioFade = 0;
 
+      /* iOS Safari 把 audio.volume 视为只读（恒为 1），淡入在该平台无效。
+         检测后跳过音量设置与渐变动效，避免无效动画与误导性代码路径。 */
+      var IS_IOS_NO_VOLUME = /iPad|iPhone|iPod/.test(navigator.userAgent)
+        || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+
       function updateTrackState() {
         var playing = siteAudio && !siteAudio.paused && !siteAudio.ended;
         trackAction.textContent = playing ? "暂停" : "播放";
@@ -1105,6 +1110,10 @@
       }
 
       function fadeSiteAudio(target, duration) {
+        if (IS_IOS_NO_VOLUME) {
+          /* iOS 上无法通过脚本调音量，保持系统音量直接播放。 */
+          return;
+        }
         window.cancelAnimationFrame(audioFade);
         var startedAt = performance.now();
         var from = siteAudio.volume;
@@ -1126,7 +1135,7 @@
           siteAudio.load();
         }
         siteAudio.currentTime = 0;
-        siteAudio.volume = 0.04;
+        if (!IS_IOS_NO_VOLUME) siteAudio.volume = 0.04;
 
         var promise = siteAudio.play();
 
